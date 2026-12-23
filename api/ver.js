@@ -6,13 +6,23 @@ const html = (corpo, status, cache) => new Response(corpo, {
 });
 const aviso = (texto, status) => html(`<!DOCTYPE html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${texto}</title><p>${texto}</p></html>`, status, 'no-store');
 
+// Link sem Blob: os dados estão no próprio endereço
+function dosDados(cod) {
+  try {
+    const [video, titulo, descricao, imagem] = JSON.parse(Buffer.from(cod, 'base64url').toString());
+    if (!/^[a-z0-9]+$/i.test(video) || !titulo || !/^https:\/\/s\d*\.dmcdn\.net\//.test(imagem)) return null;
+    return { video, titulo, descricao, imagem };
+  } catch { return null; }
+}
+
 export async function GET(request) {
   const url = new URL(request.url);
   const cod = url.searchParams.get('v') || url.pathname.split('/').pop();
-  if (!/^[a-f0-9]{12}$/.test(cod)) return aviso('Vídeo não encontrado', 404);
+  const curto = /^[a-f0-9]{12}$/.test(cod);
+  let d = curto ? null : dosDados(cod);
+  if (!curto && !d) return aviso('Vídeo não encontrado', 404);
 
-  let d;
-  try {
+  if (curto) try {
     const r = await fetch((await head(`links/${cod}.json`)).url);
     if (!r.ok) throw new Error('Blob respondeu ' + r.status);
     d = await r.json();
@@ -34,8 +44,7 @@ export async function GET(request) {
 <meta property="og:description" content="${e(d.descricao)}">
 <meta property="og:image" content="${e(d.imagem)}">
 <meta property="og:image:type" content="image/jpeg">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
+${curto ? '<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">' : ''}
 <meta name="twitter:card" content="summary_large_image">
 <meta name="robots" content="noindex">
 <style>

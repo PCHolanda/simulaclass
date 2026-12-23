@@ -12,6 +12,11 @@ function origem(request) {
   return `${proto.split(',')[0]}://${host}`;
 }
 
+const temBlob = () => !!(process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN);
+
+// Diagnóstico: informa se há um Blob conectado
+export function GET() { return Response.json({ blobConectado: temBlob() }); }
+
 export async function POST(request) {
   // Aceita pedidos só da própria página
   const site = request.headers.get('sec-fetch-site');
@@ -27,14 +32,22 @@ export async function POST(request) {
   const imagem = Buffer.from(await arquivo.arrayBuffer());
   if (imagem.length < 4 || imagem[0] !== 0xff || imagem[1] !== 0xd8 || imagem[2] !== 0xff) return erro('Imagem inválida.', 400);
 
+  const descricao = texto('descricao', 300), miniatura = texto('miniatura', 300);
   const cod = randomBytes(6).toString('hex');
   try {
+    if (!temBlob()) throw new Error('nenhum Blob conectado a esta publicação');
     const foto = await put(`links/${cod}.jpg`, imagem, { access: 'public', addRandomSuffix: false, contentType: 'image/jpeg' });
-    await put(`links/${cod}.json`, JSON.stringify({ video, titulo, descricao: texto('descricao', 300), imagem: foto.url }),
+    await put(`links/${cod}.json`, JSON.stringify({ video, titulo, descricao, imagem: foto.url }),
       { access: 'public', addRandomSuffix: false, contentType: 'application/json' });
   } catch (e) {
     console.error(e);
-    return erro('Não consegui gravar. Confira se um Blob público está conectado ao projeto no Vercel.', 500);
+    // Sem Blob, a miniatura do próprio Dailymotion ainda funciona: os dados vão no link
+    if (/^https:\/\/s\d*\.dmcdn\.net\//.test(miniatura)) {
+      const dados = Buffer.from(JSON.stringify([video, titulo, descricao, miniatura])).toString('base64url');
+      return Response.json({ link: `${origem(request)}/v/${dados}` });
+    }
+    return erro('Para usar um frame ou upload, conecte um Blob público ao projeto no Vercel e faça Redeploy. ' +
+      'Sem isso, use a miniatura atual. Detalhe: ' + e.message, 500);
   }
   return Response.json({ link: `${origem(request)}/v/${cod}` });
 }

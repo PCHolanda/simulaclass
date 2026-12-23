@@ -211,7 +211,7 @@
     const i = await imagemDe(u), W = i.naturalWidth, H = i.naturalHeight;
     if (larg) { colunas = Math.round(W / larg); linhas = Math.round(H / (larg / prop)); }
     const w = W / colunas, h = H / linhas, n = colunas * linhas;
-    if (n < 4 || Math.abs(w / h - prop) > .12 * prop) throw 0;
+    if (n < 4 || prop && Math.abs(w / h - prop) > .12 * prop) throw 0;
     const l = [];
     for (let k = 0; k < n; k++) {
       const c = recorte(i, k % colunas * w, Math.floor(k / colunas) * h, Math.round(w), Math.round(h));
@@ -245,16 +245,21 @@
     if (!id) return;
     $('msgFrames').textContent = 'Processando o vídeo…';
     try {
-      const j = await (await fetch('https://api.dailymotion.com/video/' + id +
-        '?fields=duration,aspect_ratio,thumbnail_720_url,preview_480p_url,sprite_320x_url,filmstrip_60_url')).json();
+      const campos = async c => {
+        const x = await (await fetch('https://api.dailymotion.com/video/' + id + '?fields=' + c)).json();
+        if (x.error) throw 0; return x;
+      };
+      // Os extras vão em pedidos separados: se um for negado, o resto continua
+      const [j, ...extras] = await Promise.all([campos('duration,thumbnail_url,filmstrip_60_url'),
+        ...['preview_480p_url', 'sprite_320x_url'].map(c => campos(c).catch(() => ({})))]);
       if (eu !== busca) return;
-      if (j.error) throw 0;
-      if (!$('imagem').value && http(j.thumbnail_720_url || '')) { $('imagem').value = j.thumbnail_720_url; $('atual').hidden = false; mostrar(); }
-      const prop = +j.aspect_ratio || 16 / 9;
+      Object.assign(j, ...extras);
+      if (!$('imagem').value && http(j.thumbnail_url || '')) { $('imagem').value = j.thumbnail_url; $('atual').hidden = false; mostrar(); }
+      const prop = 16 / 9;
       const fontes = [
         j.preview_480p_url && (() => daPrevia(j.preview_480p_url)),
         j.sprite_320x_url && (() => daFolha(j.sprite_320x_url, j.duration, 0, 0, 320, prop)),
-        j.filmstrip_60_url && (() => daFolha(j.filmstrip_60_url, j.duration, 10, 10, 0, prop))
+        j.filmstrip_60_url && (() => daFolha(j.filmstrip_60_url, j.duration, 10, 10, 0, 0))
       ].filter(Boolean);
       let l = null;
       for (const f of fontes) { try { l = await f(); } catch {} if (eu !== busca) return; if (l) break; }
@@ -299,6 +304,7 @@
       const f = new FormData();
       f.append('video', id); f.append('titulo', t); f.append('descricao', $('desc').value.trim());
       f.append('imagem', img, 'miniatura.jpg');
+      if (!foto) f.append('miniatura', end);
       const j = await (await fetch('/api/criar', { method: 'POST', body: f })).json();
       if (!j.link) return aviso(j.erro || 'Não foi possível gerar o link.', true);
       $('final').value = j.link; $('zap').href = 'https://wa.me/?text=' + encodeURIComponent(t + '\n' + j.link);
