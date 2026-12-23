@@ -1,8 +1,7 @@
 import { put } from '@vercel/blob';
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 
 const erro = (texto, status) => Response.json({ erro: texto }, { status });
-const resumo = s => createHash('sha256').update(s).digest();
 
 // Endereço público do site, sem depender de configuração manual
 function origem(request) {
@@ -14,18 +13,13 @@ function origem(request) {
 }
 
 export async function POST(request) {
-  const senha = process.env.SENHA_GERADOR || '';
-  if (senha.length < 8) return erro('Cadastre a variável SENHA_GERADOR (8 ou mais caracteres) no Vercel e publique de novo.', 500);
+  // Aceita pedidos só da própria página
+  const site = request.headers.get('sec-fetch-site');
+  if (site && site !== 'same-origin') return erro('Pedido não permitido.', 403);
 
   let f;
   try { f = await request.formData(); } catch { return erro('Pedido inválido.', 400); }
   const texto = (nome, max) => { const v = f.get(nome); return typeof v === 'string' ? v.trim().slice(0, max) : ''; };
-
-  const informada = f.get('senha');
-  if (typeof informada !== 'string' || !timingSafeEqual(resumo(informada), resumo(senha))) {
-    await new Promise(r => setTimeout(r, 1000));
-    return erro('Senha incorreta.', 403);
-  }
 
   const video = texto('video', 40), titulo = texto('titulo', 120), arquivo = f.get('imagem');
   if (!/^[a-z0-9]+$/i.test(video) || !titulo) return erro('Confira o link e o título.', 400);
