@@ -1,4 +1,4 @@
-# Gerador de link com miniatura
+# Simula Class
 
 Cole um link do Dailymotion, escolha a miniatura e gere um link que mostra a imagem no WhatsApp, Teams e outros.
 
