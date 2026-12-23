@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gerador de link com miniatura</title>
+<meta name="robots" content="noindex, nofollow">
+<style>
+  * { box-sizing: border-box; min-width: 0; }
+  body { margin: 0; background: #fff; color: #14211e; font: 16px/1.5 system-ui, "Segoe UI", Roboto, sans-serif; }
+  header { background: #00463c; color: #fff; padding: 28px 20px; }
+  header div, main { max-width: 1080px; margin: auto; }
+  h1 { margin: 0 0 6px; font-size: 32px; line-height: 1.1; }
+  header p { margin: 0; }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 36px; padding: 28px 20px 48px; }
+  h2 { margin: 0 0 12px; font-size: 20px; }
+  label { display: block; font-weight: 600; margin: 16px 0 4px; }
+  input { width: 100%; min-height: 44px; padding: 9px 11px; font: inherit; border: 1px solid #7c8d88; border-radius: 6px; background: #fff; color: inherit; }
+  input:focus-visible, button:focus-visible { outline: 3px solid #ff6f59; outline-offset: 2px; }
+  small { display: block; color: #4c5c57; font-size: 14px; margin-top: 4px; }
+  button { min-height: 48px; padding: 0 20px; margin-top: 22px; font: 600 16px/1 inherit; font-family: inherit; border: 0; border-radius: 6px; background: #00463c; color: #fff; cursor: pointer; }
+  #msg { margin: 12px 0 0; font-weight: 600; }
+  #msg.erro { color: #b3261e; }
+  .bolha { max-width: 380px; background: #dcf5d0; border-radius: 10px; padding: 6px; margin-bottom: 28px; }
+  .bolha img { display: block; width: 100%; aspect-ratio: 1.91; object-fit: cover; border-radius: 6px 6px 0 0; background: #cbd5d2; }
+  .bolha div { background: #c9e8bb; padding: 8px 10px; border-radius: 0 0 6px 6px; overflow-wrap: anywhere; }
+  .bolha b, .bolha span { display: block; }
+  .bolha span { font-size: 14px; }
+  iframe { width: 100%; aspect-ratio: 16/9; border: 0; border-radius: 8px; background: #000; display: block; }
+  ol { padding-left: 22px; }
+  .quadros { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; margin-top: 12px; }
+  .quadros button { margin: 0; padding: 0; min-height: 0; background: #000; border: 3px solid transparent; overflow: hidden; color: #fff; font-size: 13px; }
+  .quadros button[aria-pressed=true] { border-color: #ff6f59; }
+  .quadros img { display: block; width: 100%; aspect-ratio: 16/9; object-fit: contain; }
+  .quadros span { display: block; padding: 5px; }
+  #tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #ajuste video { width: 100%; max-height: 260px; background: #000; border-radius: 6px; margin-top: 14px; }
+  #ajuste button { margin-top: 8px; }
+  #zap { display: inline-block; margin-left: 14px; color: #00463c; font-weight: 600; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header><div>
+  <h1>Gerador de link com miniatura</h1>
+  <p>Cole o link do Dailymotion, escolha a imagem e gere o link para compartilhar.</p>
+</div></header>
+<main>
+  <section>
+    <h2>Dados do vídeo</h2>
+    <label for="link">Link do vídeo no Dailymotion</label>
+    <input id="link" type="url" placeholder="https://dai.ly/...">
+    <div id="tres" class="quadros"></div>
+    <small id="msgTres" role="status"></small>
+    <label for="titulo">Título</label>
+    <input id="titulo" maxlength="120">
+    <label for="desc">Descrição</label>
+    <input id="desc" maxlength="300">
+    <label for="video">Mais nitidez: capturar do arquivo do vídeo</label>
+    <input id="video" type="file" accept="video/*">
+    <small>Escolha o arquivo do vídeo no computador. Ele não é enviado para lugar nenhum.</small>
+    <div id="quadros" class="quadros"></div>
+    <div id="ajuste" hidden>
+      <video id="tocador" controls muted playsinline></video>
+      <small>Quer outro momento? Pause o vídeo no ponto certo e capture.</small>
+      <button id="capturar" type="button">Capturar este momento</button>
+    </div>
+    <label for="arquivo">Ou enviar uma imagem</label>
+    <input id="arquivo" type="file" accept="image/*">
+    <label for="imagem">Ou endereço de uma imagem na internet</label>
+    <input id="imagem" type="url">
+    <small>Um frame capturado ou uma imagem enviada é usado no lugar deste endereço.</small>
+    <label for="senha">Senha do gerador</label>
+    <input id="senha" type="password" autocomplete="current-password">
+    <button id="gerar" type="button">Gerar link</button>
+    <p id="msg" role="status"></p>
+    <div id="pronto" hidden>
+      <label for="final">Link para compartilhar</label>
+      <input id="final" readonly>
+      <button id="copiar" type="button">Copiar link</button>
+      <a id="zap" target="_blank" rel="noopener">Enviar no WhatsApp</a>
+    </div>
+  </section>
+  <section>
+    <h2>Como o link deve aparecer</h2>
+    <div class="bolha">
+      <img id="pImg" alt="Miniatura escolhida">
+      <div><b id="pTit"></b><span id="pDesc"></span><span id="pSite"></span></div>
+    </div>
+    <h2>Vídeo dentro da página</h2>
+    <iframe id="pVid" title="Prévia do vídeo" allow="fullscreen; picture-in-picture" allowfullscreen></iframe>
+  </section>
+</main>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  const esc = s => s.replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+  const http = s => { try { const u = new URL(s); return /^https?:$/.test(u.protocol) ? u : null; } catch { return null; } };
+  let foto = null, fotoUrl = '';
+
+  const idVideo = s => {
+    const u = http(s.trim());
+    if (!u) return '';
+    const h = u.hostname.replace(/^www\./, '');
+    let m = null;
+    if (h === 'dai.ly') m = u.pathname.match(/^\/([a-z0-9]+)/i);
+    else if (h === 'dailymotion.com' || h.endsWith('.dailymotion.com'))
+      m = u.pathname.match(/\/video\/([a-z0-9]+)/i) || (u.searchParams.get('video') || '').match(/^([a-z0-9]+)$/i);
+    return m ? m[1] : '';
+  };
+  const player = id => 'https://geo.dailymotion.com/player.html?video=' + id;
+  const aviso = (t, erro) => { $('msg').textContent = t; $('msg').className = erro ? 'erro' : ''; };
+
+  const mostrar = () => {
+    const id = idVideo($('link').value), img = fotoUrl || (http($('imagem').value) ? $('imagem').value : '');
+    if (img) $('pImg').src = img; else $('pImg').removeAttribute('src');
+    $('pTit').textContent = $('titulo').value;
+    $('pDesc').textContent = $('desc').value;
+    $('pSite').textContent = location.hostname;
+    $('pronto').hidden = true;
+    const src = id ? player(id) : 'about:blank';
+    if ($('pVid').getAttribute('src') !== src) $('pVid').src = src;
+  };
+
+  // Recorta para o formato da prévia e reduz o peso do arquivo
+  const preparar = async f => {
+    const url = URL.createObjectURL(f), im = new Image();
+    try {
+      im.src = url; await im.decode();
+      const c = document.createElement('canvas'); c.width = 1200; c.height = 630;
+      const e = Math.max(1200 / im.naturalWidth, 630 / im.naturalHeight), w = im.naturalWidth * e, h = im.naturalHeight * e;
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 1200, 630);
+      x.drawImage(im, (1200 - w) / 2, (630 - h) / 2, w, h);
+      let b, q = .85;
+      do { b = await new Promise(r => c.toBlob(r, 'image/jpeg', q)); q -= .15; } while (b.size > 290000 && q > .2);
+      return b;
+    } finally { URL.revokeObjectURL(url); }
+  };
+
+  for (const i of ['link', 'titulo', 'desc', 'imagem']) $(i).addEventListener('input', () => { aviso(''); mostrar(); });
+  const usar = async b => {
+    const n = await preparar(b);
+    if (fotoUrl) URL.revokeObjectURL(fotoUrl);
+    foto = n; fotoUrl = URL.createObjectURL(n); mostrar();
+  };
+  const quadro = v => new Promise((ok, no) => {
+    const c = document.createElement('canvas'), e = Math.min(1, 1920 / v.videoWidth);
+    c.width = v.videoWidth * e; c.height = v.videoHeight * e;
+    c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+    c.toBlob(b => b ? ok(b) : no(), 'image/jpeg', .92);
+  });
+  const evento = (v, n) => new Promise((ok, no) => {
+    const fim = f => () => { clearTimeout(t); f(); }, t = setTimeout(no, 20000);
+    v.addEventListener(n, fim(ok), { once: true }); v.addEventListener('error', fim(no), { once: true });
+  });
+  const hora = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  const marcar = b => { for (const x of document.querySelectorAll('.quadros button')) x.setAttribute('aria-pressed', x === b); };
+  let vUrl = '', vez = 0, qUrls = [];
+  $('video').addEventListener('change', async () => {
+    const f = $('video').files[0], eu = ++vez;
+    qUrls.forEach(u => URL.revokeObjectURL(u)); qUrls = [];
+    $('quadros').replaceChildren(); $('ajuste').hidden = true;
+    $('tocador').removeAttribute('src'); $('tocador').load();
+    if (vUrl) URL.revokeObjectURL(vUrl);
+    vUrl = ''; aviso('');
+    if (!f) return;
+    vUrl = URL.createObjectURL(f);
+    const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto';
+    try {
+      const pronto = evento(v, 'loadeddata'); v.src = vUrl; await pronto;
+      if (eu !== vez) return;
+      if (!v.videoWidth || !isFinite(v.duration)) throw 0;
+      $('tocador').src = vUrl; $('ajuste').hidden = false;
+      for (let i = 0; i < 9; i++) {
+        aviso(`Capturando frames: ${i + 1} de 9`);
+        const s = v.duration * (i + .5) / 9, foi = evento(v, 'seeked');
+        v.currentTime = s; await foi;
+        const b = await quadro(v);
+        if (eu !== vez) return;
+        const u = URL.createObjectURL(b), bt = document.createElement('button'), im = document.createElement('img'), sp = document.createElement('span');
+        qUrls.push(u); im.src = u; im.alt = ''; sp.textContent = hora(s);
+        bt.type = 'button'; bt.setAttribute('aria-pressed', 'false'); bt.setAttribute('aria-label', 'Usar frame em ' + hora(s));
+        bt.append(im, sp);
+        bt.addEventListener('click', async () => { await usar(b); $('arquivo').value = ''; marcar(bt); aviso('Miniatura escolhida: ' + hora(s) + '.'); });
+        $('quadros').append(bt);
+      }
+      aviso('Clique no frame que você quer usar.');
+    } catch { if (eu === vez) aviso('Não consegui ler esse vídeo neste navegador. Tente um MP4 (H.264).', true); }
+  });
+  // Botão de frame, usado pelas 3 imagens do link
+  const cartao = (b, texto) => {
+    const bt = document.createElement('button'), im = document.createElement('img'), sp = document.createElement('span');
+    im.src = URL.createObjectURL(b); im.alt = ''; sp.textContent = texto;
+    bt.type = 'button'; bt.setAttribute('aria-pressed', 'false'); bt.setAttribute('aria-label', 'Usar ' + texto);
+    bt.append(im, sp);
+    bt.addEventListener('click', async () => { await usar(b); $('arquivo').value = ''; marcar(bt); aviso('Miniatura escolhida: ' + texto + '.'); });
+    return bt;
+  };
+  const recorte = (o, x, y, w, h) => {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    c.getContext('2d').drawImage(o, x, y, w, h, 0, 0, w, h); return c;
+  };
+  // Quanto maior o contraste, menos chance de ser uma tela vazia
+  const contraste = c => {
+    const m = document.createElement('canvas'); m.width = 32; m.height = 18;
+    const x = m.getContext('2d', { willReadFrequently: true }); x.drawImage(c, 0, 0, 32, 18);
+    const d = x.getImageData(0, 0, 32, 18).data; let a = 0, q = 0;
+    for (let i = 0; i < d.length; i += 4) { const l = (d[i] + d[i + 1] + d[i + 2]) / 3; a += l; q += l * l; }
+    const n = d.length / 4; return q / n - (a / n) ** 2;
+  };
+  const melhores = l => [0, 1, 2].map(k => l.slice(Math.floor(k * l.length / 3), Math.floor((k + 1) * l.length / 3))
+    .reduce((a, b) => b.nota > a.nota ? b : a));
+  const imagemDe = async u => { const i = new Image(); i.crossOrigin = 'anonymous'; i.src = u; await i.decode(); return i; };
+  const daFolha = async (u, dur, colunas, linhas, larg, prop) => {
+    const i = await imagemDe(u), W = i.naturalWidth, H = i.naturalHeight;
+    if (larg) { colunas = Math.round(W / larg); linhas = Math.round(H / (larg / prop)); }
+    const w = W / colunas, h = H / linhas, n = colunas * linhas;
+    if (n < 3 || Math.abs(w / h - prop) > .12 * prop) throw 0;
+    const l = [];
+    for (let k = 0; k < n; k++) {
+      const c = recorte(i, k % colunas * w, Math.floor(k / colunas) * h, Math.round(w), Math.round(h));
+      l.push({ c, nota: contraste(c), texto: hora(k / n * dur) });
+    }
+    return melhores(l);
+  };
+  const daPrevia = async u => {
+    const v = document.createElement('video'); v.crossOrigin = 'anonymous'; v.muted = true; v.playsInline = true; v.preload = 'auto';
+    const pronto = evento(v, 'loadeddata'); v.src = u; await pronto;
+    if (!v.videoWidth || !isFinite(v.duration)) throw 0;
+    const l = [];
+    for (let k = 0; k < 9; k++) {
+      const foi = evento(v, 'seeked'); v.currentTime = v.duration * (k + .5) / 9; await foi;
+      const c = recorte(v, 0, 0, v.videoWidth, v.videoHeight);
+      l.push({ c, nota: contraste(c), texto: '' });
+    }
+    v.removeAttribute('src');
+    return melhores(l).map((q, k) => ({ ...q, texto: 'imagem ' + (k + 1) }));
+  };
+  let busca = 0, ultimo = '', espera;
+  const varrer = async () => {
+    const id = idVideo($('link').value);
+    if (id === ultimo) return;
+    const eu = ++busca; ultimo = id;
+    for (const i of $('tres').querySelectorAll('img')) URL.revokeObjectURL(i.src);
+    $('tres').replaceChildren(); $('msgTres').textContent = '';
+    {
+      vez++; foto = null; if (fotoUrl) URL.revokeObjectURL(fotoUrl); fotoUrl = '';
+      $('arquivo').value = ''; $('video').value = ''; $('quadros').replaceChildren(); $('ajuste').hidden = true;
+      $('imagem').value = ''; mostrar();
+    }
+    if (!id) return;
+    $('msgTres').textContent = 'Varrendo o vídeo…';
+    try {
+      const j = await (await fetch('https://api.dailymotion.com/video/' + id +
+        '?fields=duration,aspect_ratio,thumbnail_720_url,preview_480p_url,sprite_320x_url,filmstrip_60_url')).json();
+      if (eu !== busca) return;
+      if (j.error) throw 0;
+      if (!$('imagem').value && http(j.thumbnail_720_url || '')) { $('imagem').value = j.thumbnail_720_url; mostrar(); }
+      const prop = +j.aspect_ratio || 16 / 9;
+      const fontes = [
+        j.preview_480p_url && (() => daPrevia(j.preview_480p_url)),
+        j.sprite_320x_url && (() => daFolha(j.sprite_320x_url, j.duration, 0, 0, 320, prop)),
+        j.filmstrip_60_url && (() => daFolha(j.filmstrip_60_url, j.duration, 10, 10, 0, prop))
+      ].filter(Boolean);
+      let l = null;
+      for (const f of fontes) { try { l = await f(); } catch {} if (eu !== busca) return; if (l) break; }
+      if (!l) { $('msgTres').textContent = 'O Dailymotion não oferece frames deste vídeo. Use a miniatura atual ou o arquivo do vídeo.'; return; }
+      const bs = await Promise.all(l.map(q => new Promise(ok => q.c.toBlob(ok, 'image/jpeg', .92))));
+      if (eu !== busca) return;
+      $('tres').replaceChildren(...bs.map((b, k) => cartao(b, l[k].texto)));
+      $('msgTres').textContent = 'Clique em uma das 3 imagens para usar como miniatura.' +
+        (l[0].c.width < 400 ? ' Elas têm baixa resolução (' + l[0].c.width + ' px) e ficam borradas quando ampliadas. Para uma miniatura nítida, capture o mesmo momento no arquivo do vídeo.' : '');
+    } catch { if (eu === busca) $('msgTres').textContent = 'Não consegui consultar este vídeo no Dailymotion. Confira o link e a conexão.'; }
+  };
+  $('link').addEventListener('input', () => { clearTimeout(espera); espera = setTimeout(varrer, 500); });
+  $('capturar').addEventListener('click', async () => {
+    const v = $('tocador');
+    if (v.readyState < 2) return aviso('Espere o vídeo carregar.', true);
+    const s = v.currentTime;
+    v.pause(); await usar(await quadro(v)); $('arquivo').value = ''; marcar(null); aviso('Miniatura escolhida: ' + hora(s) + '.');
+  });
+  $('arquivo').addEventListener('change', async () => {
+    marcar(null);
+    const f = $('arquivo').files[0];
+    if (fotoUrl) URL.revokeObjectURL(fotoUrl);
+    foto = null; fotoUrl = ''; aviso('');
+    if (f) try { foto = await preparar(f); fotoUrl = URL.createObjectURL(foto); }
+      catch { $('arquivo').value = ''; aviso('Não consegui abrir essa imagem. Use JPG ou PNG.', true); }
+    mostrar();
+  });
+  $('gerar').addEventListener('click', async () => {
+    const id = idVideo($('link').value), t = $('titulo').value.trim(), end = $('imagem').value.trim();
+    if (!id) return aviso('Cole um link de vídeo do Dailymotion.', true);
+    if (!t) return aviso('Escreva um título.', true);
+    if (!foto && !http(end)) return aviso('Escolha uma imagem para a miniatura.', true);
+    if (!$('senha').value) return aviso('Digite a senha do gerador.', true);
+    $('gerar').disabled = true; $('pronto').hidden = true; aviso('Gerando o link…');
+    try {
+      let img = foto;
+      if (!img) try { img = await preparar(await (await fetch(end)).blob()); }
+        catch { return aviso('Não consegui usar essa imagem da internet. Baixe e envie o arquivo.', true); }
+      const f = new FormData();
+      f.append('video', id); f.append('titulo', t); f.append('descricao', $('desc').value.trim());
+      f.append('senha', $('senha').value); f.append('imagem', img, 'miniatura.jpg');
+      const j = await (await fetch('/api/criar', { method: 'POST', body: f })).json();
+      if (!j.link) return aviso(j.erro || 'Não foi possível gerar o link.', true);
+      $('final').value = j.link; $('zap').href = 'https://wa.me/?text=' + encodeURIComponent(t + '\n' + j.link);
+      $('pronto').hidden = false; aviso('Link pronto.');
+    } catch { aviso('O servidor não respondeu como esperado. Tente de novo em instantes.', true); }
+    finally { $('gerar').disabled = false; }
+  });
+  $('copiar').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($('final').value); }
+    catch { $('final').select(); document.execCommand('copy'); }
+    aviso('Link copiado.');
+  });
+  mostrar();
+  varrer();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+import { head, BlobNotFoundError } from '@vercel/blob';
+
+const e = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const html = (corpo, status, cache) => new Response(corpo, {
+  status, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': cache }
+});
+const aviso = (texto, status) => html(`<!DOCTYPE html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${texto}</title><p>${texto}</p></html>`, status, 'no-store');
+
+export async function GET(request) {
+  const url = new URL(request.url);
+  const cod = url.searchParams.get('v') || url.pathname.split('/').pop();
+  if (!/^[a-f0-9]{12}$/.test(cod)) return aviso('Vídeo não encontrado', 404);
+
+  let d;
+  try {
+    const r = await fetch((await head(`links/${cod}.json`)).url);
+    if (!r.ok) throw new Error('Blob respondeu ' + r.status);
+    d = await r.json();
+  } catch (x) {
+    if (x instanceof BlobNotFoundError) return aviso('Vídeo não encontrado', 404);
+    console.error(x);
+    return aviso('Não foi possível abrir o vídeo agora', 500);
+  }
+
+  return html(`<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${e(d.titulo)}</title>
+<meta name="description" content="${e(d.descricao)}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="${e(d.titulo)}">
+<meta property="og:description" content="${e(d.descricao)}">
+<meta property="og:image" content="${e(d.imagem)}">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="robots" content="noindex">
+<style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px 16px;box-sizing:border-box;background:#00463c;color:#fff;font-family:system-ui,"Segoe UI",Roboto,sans-serif}
+main{width:100%;max-width:960px}h1{margin:0 0 16px;font-size:clamp(24px,4vw,34px);overflow-wrap:anywhere}
+iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:10px;background:#000;display:block}
+</style>
+</head>
+<body>
+<main>
+<h1>${e(d.titulo)}</h1>
+<iframe src="https://geo.dailymotion.com/player.html?video=${e(d.video)}" title="${e(d.titulo)}" allow="autoplay; fullscreen; picture-in-picture; web-share" allowfullscreen></iframe>
+</main>
+</body>
+</html>`, 200, 'public, max-age=0, s-maxage=3600');
+}
