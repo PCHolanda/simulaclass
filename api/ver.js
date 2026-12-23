@@ -1,4 +1,5 @@
 import { head, BlobNotFoundError } from '@vercel/blob';
+import { origem, doDailymotion, recorte } from '../lib/comum.js';
 
 const e = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const html = (corpo, status, cache) => new Response(corpo, {
@@ -7,11 +8,12 @@ const html = (corpo, status, cache) => new Response(corpo, {
 const aviso = (texto, status) => html(`<!DOCTYPE html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${texto}</title><p>${texto}</p></html>`, status, 'no-store');
 
 // Link sem Blob: os dados estão no próprio endereço
-function dosDados(cod) {
+function dosDados(cod, site) {
   try {
-    const [video, titulo, descricao, imagem] = JSON.parse(Buffer.from(cod, 'base64url').toString());
-    if (!/^[a-z0-9]+$/i.test(video) || !titulo || !/^https:\/\/s\d*\.dmcdn\.net\//.test(imagem)) return null;
-    return { video, titulo, descricao, imagem };
+    const [video, titulo, descricao, imagem, corte] = JSON.parse(Buffer.from(cod, 'base64url').toString());
+    if (!/^[a-z0-9]+$/i.test(video) || !titulo || !doDailymotion(imagem) || (corte && !recorte(corte))) return null;
+    return { video, titulo, descricao, tamanhoCerto: !!corte,
+      imagem: corte ? `${site}/api/foto?u=${encodeURIComponent(imagem)}&c=${corte}` : imagem };
   } catch { return null; }
 }
 
@@ -19,7 +21,7 @@ export async function GET(request) {
   const url = new URL(request.url);
   const cod = url.searchParams.get('v') || url.pathname.split('/').pop();
   const curto = /^[a-f0-9]{12}$/.test(cod);
-  let d = curto ? null : dosDados(cod);
+  let d = curto ? null : dosDados(cod, origem(request));
   if (!curto && !d) return aviso('Vídeo não encontrado', 404);
 
   if (curto) try {
@@ -44,7 +46,7 @@ export async function GET(request) {
 <meta property="og:description" content="${e(d.descricao)}">
 <meta property="og:image" content="${e(d.imagem)}">
 <meta property="og:image:type" content="image/jpeg">
-${curto ? '<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">' : ''}
+${curto || d.tamanhoCerto ? '<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">' : ''}
 <meta name="twitter:card" content="summary_large_image">
 <meta name="robots" content="noindex">
 <style>

@@ -37,7 +37,7 @@
   .leve { background: #fff; color: #00463c; border: 1px solid #00463c; margin-top: 12px; }
   #ajuste video { width: 100%; max-height: 260px; background: #000; border-radius: 6px; margin-top: 14px; }
   #ajuste button { margin-top: 8px; }
-  #zap { display: inline-block; margin-left: 14px; color: #00463c; font-weight: 600; }
+  #zap { display: inline-block; margin: 12px 10px 0 0; padding: 12px 20px; border-radius: 6px; background: #00463c; color: #fff; font-weight: 600; text-decoration: none; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -73,8 +73,8 @@
     <div id="pronto" hidden>
       <label for="final">Link para compartilhar</label>
       <input id="final" readonly>
-      <button id="copiar" type="button">Copiar link</button>
       <a id="zap" target="_blank" rel="noopener">Enviar no WhatsApp</a>
+      <button id="copiar" class="leve" type="button">Copiar link</button>
     </div>
   </section>
   <section>
@@ -91,7 +91,7 @@
 {
   const $ = id => document.getElementById(id);
   const http = s => { try { const u = new URL(s); return /^https?:$/.test(u.protocol) ? u : null; } catch { return null; } };
-  let foto = null, fotoUrl = '';
+  let foto = null, fotoUrl = '', folha = null;
 
   const idVideo = s => {
     const u = http(s.trim());
@@ -133,10 +133,10 @@
   };
 
   for (const i of ['link', 'titulo', 'desc', 'imagem']) $(i).addEventListener('input', () => { aviso(''); mostrar(); });
-  const usar = async b => {
+  const usar = async (b, f = null) => {
     const n = await preparar(b);
     if (fotoUrl) URL.revokeObjectURL(fotoUrl);
-    foto = n; fotoUrl = URL.createObjectURL(n); mostrar();
+    foto = n; folha = f; fotoUrl = URL.createObjectURL(n); mostrar();
   };
   const quadro = v => new Promise((ok, no) => {
     const c = document.createElement('canvas'), e = Math.min(1, 1920 / v.videoWidth);
@@ -184,12 +184,12 @@
     } catch { if (eu === vez) aviso('Não consegui ler esse vídeo neste navegador. Tente um MP4 (H.264).', true); }
   };
   // Botão de frame, usado pelas 4 imagens do link
-  const cartao = (b, texto) => {
+  const cartao = (b, texto, f) => {
     const bt = document.createElement('button'), im = document.createElement('img'), sp = document.createElement('span');
     im.src = URL.createObjectURL(b); im.alt = ''; sp.textContent = texto;
     bt.type = 'button'; bt.setAttribute('aria-pressed', 'false'); bt.setAttribute('aria-label', 'Usar ' + texto);
     bt.append(im, sp);
-    bt.addEventListener('click', async () => { await usar(b); marcar(bt); aviso('Miniatura escolhida: ' + texto + '.'); });
+    bt.addEventListener('click', async () => { await usar(b, f); marcar(bt); aviso('Miniatura escolhida: ' + texto + '.'); });
     return bt;
   };
   const recorte = (o, x, y, w, h) => {
@@ -214,8 +214,9 @@
     if (n < 4 || prop && Math.abs(w / h - prop) > .12 * prop) throw 0;
     const l = [];
     for (let k = 0; k < n; k++) {
-      const c = recorte(i, k % colunas * w, Math.floor(k / colunas) * h, Math.round(w), Math.round(h));
-      l.push({ c, nota: contraste(c), texto: hora(k / n * dur) });
+      const x = Math.floor(k % colunas * w), y = Math.floor(Math.floor(k / colunas) * h), a = Math.floor(w), b = Math.floor(h);
+      const c = recorte(i, x, y, a, b);
+      l.push({ c, folha: { u, c: [x, y, a, b].join() }, nota: contraste(c), texto: hora(k / n * dur) });
     }
     return melhores(l);
   };
@@ -257,16 +258,16 @@
       if (!$('imagem').value && http(j.thumbnail_url || '')) { $('imagem').value = j.thumbnail_url; $('atual').hidden = false; mostrar(); }
       const prop = 16 / 9;
       const fontes = [
-        j.preview_480p_url && (() => daPrevia(j.preview_480p_url)),
         j.sprite_320x_url && (() => daFolha(j.sprite_320x_url, j.duration, 0, 0, 320, prop)),
-        j.filmstrip_60_url && (() => daFolha(j.filmstrip_60_url, j.duration, 10, 10, 0, 0))
+        j.filmstrip_60_url && (() => daFolha(j.filmstrip_60_url, j.duration, 10, 10, 0, 0)),
+        j.preview_480p_url && (() => daPrevia(j.preview_480p_url))
       ].filter(Boolean);
       let l = null;
       for (const f of fontes) { try { l = await f(); } catch {} if (eu !== busca) return; if (l) break; }
       if (!l) { $('msgFrames').textContent = 'O Dailymotion não oferece frames deste vídeo. Use a miniatura atual ou faça upload.'; return; }
       const bs = await Promise.all(l.map(q => new Promise(ok => q.c.toBlob(ok, 'image/jpeg', .92))));
       if (eu !== busca) return;
-      $('frames').replaceChildren(...bs.map((b, k) => cartao(b, l[k].texto)));
+      $('frames').replaceChildren(...bs.map((b, k) => cartao(b, l[k].texto, l[k].folha)));
       $('msgFrames').textContent = 'Clique no frame que você quer usar.' +
         (l[0].c.width < 400 ? ' O Dailymotion só fornece estes frames em baixa resolução, e eles ficam borrados. Para nitidez, use a miniatura atual ou faça upload.' : '');
     } catch { if (eu === busca) $('msgFrames').textContent = 'Não consegui consultar este vídeo no Dailymotion. Confira o link e a conexão.'; }
@@ -305,6 +306,7 @@
       f.append('video', id); f.append('titulo', t); f.append('descricao', $('desc').value.trim());
       f.append('imagem', img, 'miniatura.jpg');
       if (!foto) f.append('miniatura', end);
+      else if (folha) { f.append('miniatura', folha.u); f.append('corte', folha.c); }
       const j = await (await fetch('/api/criar', { method: 'POST', body: f })).json();
       if (!j.link) return aviso(j.erro || 'Não foi possível gerar o link.', true);
       $('final').value = j.link; $('zap').href = 'https://wa.me/?text=' + encodeURIComponent(t + '\n' + j.link);

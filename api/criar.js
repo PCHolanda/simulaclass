@@ -1,16 +1,8 @@
 import { put } from '@vercel/blob';
 import { randomBytes } from 'node:crypto';
+import { origem, doDailymotion, recorte } from '../lib/comum.js';
 
 const erro = (texto, status) => Response.json({ erro: texto }, { status });
-
-// Endereço público do site, sem depender de configuração manual
-function origem(request) {
-  const host = request.headers.get('x-forwarded-host') || request.headers.get('host') || new URL(request.url).host;
-  const producao = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-  if (process.env.VERCEL_ENV === 'production' && producao && host.endsWith('.vercel.app')) return 'https://' + producao;
-  const proto = request.headers.get('x-forwarded-proto') || new URL(request.url).protocol.replace(':', '');
-  return `${proto.split(',')[0]}://${host}`;
-}
 
 const temBlob = () => !!(process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN);
 
@@ -32,7 +24,7 @@ export async function POST(request) {
   const imagem = Buffer.from(await arquivo.arrayBuffer());
   if (imagem.length < 4 || imagem[0] !== 0xff || imagem[1] !== 0xd8 || imagem[2] !== 0xff) return erro('Imagem inválida.', 400);
 
-  const descricao = texto('descricao', 300), miniatura = texto('miniatura', 300);
+  const descricao = texto('descricao', 300), miniatura = texto('miniatura', 300), corte = texto('corte', 30);
   const cod = randomBytes(6).toString('hex');
   try {
     if (!temBlob()) throw new Error('nenhum Blob conectado a esta publicação');
@@ -41,13 +33,13 @@ export async function POST(request) {
       { access: 'public', addRandomSuffix: false, contentType: 'application/json' });
   } catch (e) {
     console.error(e);
-    // Sem Blob, a miniatura do próprio Dailymotion ainda funciona: os dados vão no link
-    if (/^https:\/\/s\d*\.dmcdn\.net\//.test(miniatura)) {
-      const dados = Buffer.from(JSON.stringify([video, titulo, descricao, miniatura])).toString('base64url');
+    // Sem Blob, imagens do próprio Dailymotion ainda funcionam: os dados vão no link
+    if (doDailymotion(miniatura) && (!corte || recorte(corte))) {
+      const dados = Buffer.from(JSON.stringify([video, titulo, descricao, miniatura, ...(corte ? [corte] : [])])).toString('base64url');
       return Response.json({ link: `${origem(request)}/v/${dados}` });
     }
-    return erro('Para usar um frame ou upload, conecte um Blob público ao projeto no Vercel e faça Redeploy. ' +
-      'Sem isso, use a miniatura atual. Detalhe: ' + e.message, 500);
+    return erro('Para usar uma imagem enviada por upload, conecte um Blob público ao projeto no Vercel e faça Redeploy. ' +
+      'Sem isso, escolha um dos 4 frames ou a miniatura atual. Detalhe: ' + e.message, 500);
   }
   return Response.json({ link: `${origem(request)}/v/${cod}` });
 }
