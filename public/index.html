@@ -26,7 +26,6 @@
   .bolha div { background: #c9e8bb; padding: 8px 10px; border-radius: 0 0 6px 6px; overflow-wrap: anywhere; }
   .bolha b, .bolha span { display: block; }
   .bolha span { font-size: 14px; }
-  iframe { width: 100%; aspect-ratio: 16/9; border: 0; border-radius: 8px; background: #000; display: block; }
   ol { padding-left: 22px; }
   .quadros { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
   .quadros button { margin: 0; padding: 0; min-height: 0; background: #000; border: 3px solid transparent; overflow: hidden; color: #fff; font-size: 13px; }
@@ -34,6 +33,7 @@
   .quadros img { display: block; width: 100%; aspect-ratio: 16/9; object-fit: contain; }
   .quadros span { display: block; padding: 5px; }
   @media (max-width: 480px) { .quadros { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .testar { color: #00463c; font-weight: 600; }
   .leve { background: #fff; color: #00463c; border: 1px solid #00463c; margin-top: 12px; }
   #ajuste video { width: 100%; max-height: 260px; background: #000; border-radius: 6px; margin-top: 14px; }
   #ajuste button { margin-top: 8px; }
@@ -82,8 +82,7 @@
       <img id="pImg" alt="Miniatura escolhida">
       <div><b id="pTit"></b><span id="pDesc"></span><span id="pSite"></span></div>
     </div>
-    <h2>Vídeo dentro da página</h2>
-    <iframe id="pVid" title="Prévia do vídeo" allow="fullscreen; picture-in-picture" allowfullscreen></iframe>
+    <a id="pVid" class="testar" target="_blank" rel="noopener" hidden>Abrir o vídeo no Dailymotion</a>
   </section>
 </main>
 <script>
@@ -102,7 +101,7 @@
       m = u.pathname.match(/\/video\/([a-z0-9]+)/i) || (u.searchParams.get('video') || '').match(/^([a-z0-9]+)$/i);
     return m ? m[1] : '';
   };
-  const player = id => 'https://geo.dailymotion.com/player.html?video=' + id;
+  const player = id => 'https://www.dailymotion.com/video/' + id;
   const aviso = (t, erro) => { $('msg').textContent = t; $('msg').className = erro ? 'erro' : ''; };
 
   const mostrar = () => {
@@ -112,8 +111,8 @@
     $('pDesc').textContent = $('desc').value;
     $('pSite').textContent = location.hostname;
     $('pronto').hidden = true;
-    const src = id ? player(id) : 'about:blank';
-    if ($('pVid').getAttribute('src') !== src) $('pVid').src = src;
+    $('pVid').hidden = !id;
+    if (id) $('pVid').href = player(id);
   };
 
   // Recorta para o formato da prévia e reduz o peso do arquivo

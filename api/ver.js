@@ -34,6 +34,11 @@ export async function GET(request) {
     return aviso('Não foi possível abrir o vídeo agora', 500);
   }
 
+  // O Dailymotion só permite o player em outros sites no plano pago, então o link leva ao vídeo no próprio Dailymotion.
+  // Os aplicativos de mensagem leem a miniatura abaixo e não executam o redirecionamento.
+  if (!/^[a-z0-9]+$/i.test(d.video)) return aviso('Vídeo não encontrado', 404);
+  const destino = 'https://www.dailymotion.com/video/' + d.video;
+
   return html(`<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
@@ -52,14 +57,17 @@ ${curto || d.tamanhoCerto ? '<meta property="og:image:width" content="1200">\n<m
 <style>
 body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px 16px;box-sizing:border-box;background:#00463c;color:#fff;font-family:system-ui,"Segoe UI",Roboto,sans-serif}
 main{width:100%;max-width:960px}h1{margin:0 0 16px;font-size:clamp(24px,4vw,34px);overflow-wrap:anywhere}
-iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:10px;background:#000;display:block}
+a{display:block;position:relative;color:#fff;text-decoration:none}
+img{display:block;width:100%;aspect-ratio:1200/630;object-fit:cover;border-radius:10px;background:#000}
+span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:16px 28px;border-radius:8px;background:#ff6f59;color:#14211e;font-weight:700;font-size:18px;white-space:nowrap}
 </style>
 </head>
 <body>
 <main>
 <h1>${e(d.titulo)}</h1>
-<iframe src="https://geo.dailymotion.com/player.html?video=${e(d.video)}" title="${e(d.titulo)}" allow="autoplay; fullscreen; picture-in-picture; web-share" allowfullscreen></iframe>
+<a href="${e(destino)}"><img src="${e(d.imagem)}" alt=""><span>Assistir ao vídeo</span></a>
 </main>
+<script>location.replace(${JSON.stringify(destino)})</script>
 </body>
 </html>`, 200, 'public, max-age=0, s-maxage=3600');
 }

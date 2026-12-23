@@ -17,6 +17,6 @@ Use o endereço de produção do projeto. Os endereços de prévia do Vercel pod
 - `public/index.html`: tela do gerador
 - `api/criar.js`: grava a imagem e devolve o link
 - `api/foto.js`: recorta o frame escolhido quando não há Blob
-- `api/ver.js`: página do link compartilhado (`/v/codigo`)
+- `api/ver.js`: página do link compartilhado (`/v/codigo`), que leva ao vídeo no Dailymotion
 
 Os links e as imagens ficam no Blob, na pasta `links/`. Apagar esses arquivos desativa os links.
